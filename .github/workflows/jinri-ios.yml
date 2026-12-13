@@ -36,19 +36,28 @@ jobs:
           xcrun simctl ui "$UDID" appearance light || true
       - name: 截图
         run: |
+          set +e
           mkdir -p out
+          exec > >(tee out/log.txt) 2>&1
+          xcrun simctl list devices booted
           B=https://brucexu-zong.github.io/youxu/jinri
-          shot() { xcrun simctl openurl "$UDID" "$1"; sleep "$2"; xcrun simctl io "$UDID" screenshot "out/$3.png"; }
+          shot() {
+            for k in 1 2 3; do xcrun simctl openurl "$UDID" "$1" && break; echo "openurl retry $k: $1"; sleep 5; done
+            sleep "$2"; xcrun simctl io "$UDID" screenshot "out/$3.png" || echo "screenshot failed: $3"
+          }
+          sleep 20
           shot "$B/?demo=1" 25 01-day
           shot "$B/?demo=1&tab=month" 8 02-month
           shot "$B/?demo=1&tab=week" 8 03-week
           shot "$B/?demo=1&tab=month&date=2027-02-10" 8 04-month-cny
           shot "$B/?hint=1" 8 05-first-open
           for m in static sw data blob; do shot "$B/t/ics.html?m=$m" 12 ics-$m; done
-          xcrun simctl ui "$UDID" appearance dark || true
+          xcrun simctl ui "$UDID" appearance dark
           shot "$B/?demo=1&tab=month" 8 06-month-dark
           ls -la out
+          exit 0
       - name: 存到 jinri-sim 分支
+        if: always()
         run: |
           cd out
           git init -q && git checkout -q -b jinri-sim
