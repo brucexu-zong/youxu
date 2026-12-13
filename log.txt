@@ -1,0 +1,40 @@
+== Devices ==
+-- iOS 18.5 --
+-- iOS 18.6 --
+-- iOS 26.0 --
+-- iOS 26.1 --
+-- iOS 26.2 --
+    iPhone 17 Pro (AD54B4A4-1DA5-4A6E-9046-C4506DFA7559) (Booted) 
+-- tvOS 18.5 --
+-- tvOS 26.1 --
+-- tvOS 26.2 --
+-- watchOS 11.5 --
+-- watchOS 26.1 --
+-- watchOS 26.2 --
+-- visionOS 2.3 --
+-- visionOS 2.4 --
+-- visionOS 2.5 --
+-- visionOS 26.1 --
+-- visionOS 26.2 --
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/01-day.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/02-month.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/03-week.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/04-month-cny.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/05-first-open.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/06-month-dark.png
+total 4000
+drwxr-xr-x   9 runner  staff     288 Dec 13 16:26 .
+drwxr-xr-x  20 runner  staff     640 Dec 13 16:23 ..
+-rw-r--r--@  1 runner  staff  519120 Dec 13 16:25 01-day.png
+-rw-r--r--@  1 runner  staff  422424 Dec 13 16:25 02-month.png
+-rw-r--r--@  1 runner  staff  103979 Dec 13 16:25 03-week.png
+-rw-r--r--@  1 runner  staff  310270 Dec 13 16:26 04-month-cny.png
+-rw-r--r--@  1 runner  staff  272732 Dec 13 16:26 05-first-open.png
+-rw-r--r--@  1 runner  staff  403120 Dec 13 16:26 06-month-dark.png
+-rw-r--r--   1 runner  staff     837 Dec 13 16:26 log.txt
