@@ -1,0 +1,20 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ics test</title><body style="font:20px -apple-system;padding:30px"><p id="s">准备中…</p><script>
+const m = new URLSearchParams(location.search).get('m') || 'data', s = document.getElementById('s');
+const d = new Date(Date.now() + 864e5), p = (n) => String(n).padStart(2, '0'), day = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//jinri//test//ZH','BEGIN:VEVENT','UID:t-' + Date.now() + '@jinri','DTSTAMP:20261213T000000Z','SUMMARY:测试 看牙医','DTSTART:' + day + 'T150000','DTEND:' + day + 'T160000','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:看牙医','TRIGGER:-PT10M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n') + '\r\n';
+async function go() {
+  s.textContent = '方式：' + m;
+  if (m === 'data') { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics); return; }
+  if (m === 'blob') { location.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); return; }
+  if (m === 'static') { location.href = 'sample.ics'; return; }
+  if (m === 'sw') {
+    const reg = await navigator.serviceWorker.register('../sw.js');
+    if (!navigator.serviceWorker.controller) { await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })); }
+    const c = await caches.open('jinri-ics'); const url = '../ics/test.ics';
+    await c.put(new Request(url), new Response(ics, { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } }));
+    location.href = url;
+  }
+}
+setTimeout(() => go().catch((e) => { s.textContent = '出错：' + e; }), 1200);
+</script>
