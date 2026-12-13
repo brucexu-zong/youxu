@@ -1,9 +1,8 @@
-"""日历正确性检查 · 第二步：用 Python 标准日期库和 RFC 5545（苹果日历遵循的国际标准）独立核对 calcheck.js 取出的数据。
+"""日历正确性检查 · 第二步：用 Python 标准日期库独立核对 calcheck.js 取出的数据。
 
 A. 月视图：2026–2035 每个月的每一格（日期、号数、是否本月、所在列的星期几、标题）
 B. 周视图和日期条：每隔 3 天取一个日子，七天是否为周一到周日、包含该日、标签正确
-C. 重复的事：App 每一次出现 = 按约定含义独立算出的日子 = 苹果日历按 .ics 展开的日子
-D. 日历文件本身：能被标准解析器读取、结束晚于开始、有提醒、每行不超过 75 字节
+C. 重复的事：App 每一次出现 = 按约定含义独立算出的日子（起始日挑 29、30、31 号和 2 月 29 日等）
 E. 中文识别：同一句话在不同日子说出来，识别出的日期和钟点是否对
 F. 放假和调休：App 日历上标的「休」「班」和节日名称，与国务院办公厅通知整理出的原始数据
    （holiday-cn，每条都注明来源通知的 gov.cn 网址）逐日一致；手机上只保留约一年的标记
@@ -16,8 +15,6 @@ import json
 import os
 import sys
 
-from dateutil.rrule import rrulestr
-import icalendar
 import urllib.request
 
 D = os.environ.get("CAL_OUT", "/tmp/calcheck")
@@ -71,33 +68,6 @@ def meaning(it, d):
     if k == "year":
         return d.month == s.month and d.day == min(s.day, last_day(d.year, d.month))
     raise ValueError(k)
-
-
-def ics_dates(text, end):
-    """按 RFC 5545 展开：DTSTART 本身算第一次，再加 RRULE，减去 EXDATE"""
-    cal = icalendar.Calendar.from_ical(text)
-    evs = [c for c in cal.walk() if c.name == "VEVENT"]
-    assert len(evs) == 1, "VEVENT count"
-    ev = evs[0]
-    st = ev.decoded("DTSTART")
-    en = ev.decoded("DTEND")
-    timed = isinstance(st, dt.datetime)
-    assert en > st, "DTEND not after DTSTART"
-    if timed:
-        assert any(c.name == "VALARM" for c in ev.walk()), "timed event without alarm"
-    start = st if timed else dt.datetime.combine(st, dt.time())
-    out = {start.date()}
-    if ev.get("RRULE"):
-        rule = ev["RRULE"].to_ical().decode()
-        for x in rrulestr("RRULE:" + rule, dtstart=start).between(start, dt.datetime.combine(end, dt.time(23, 59)), inc=True):
-            out.add(x.date())
-    ex = ev.get("EXDATE")
-    for e in (ex if isinstance(ex, list) else [ex] if ex else []):
-        for v in e.dts:
-            out.discard(v.dt.date() if isinstance(v.dt, dt.datetime) else v.dt)
-    for line in text.split("\r\n"):
-        assert len(line.encode()) <= 75, "line longer than 75 octets"
-    return {d for d in out if d <= end}, ev
 
 
 # ---------- 中文识别的约定含义 ----------
@@ -230,7 +200,7 @@ for f in sorted(glob.glob(os.path.join(D, "*.json"))):
         if not W["dayh1"].startswith(f"{d.month}月{d.day}日") or not W["dayh1"].endswith("周" + WD[d.weekday()]):
             bad(tz, "B 日视图标题", f"{d} {W['dayh1']}")
         ok("B 周视图/日期条（天）", 7)
-    # C/D. 重复的事
+    # C. 重复的事
     for R in J["reps"]:
         it, end = R["item"], P(R["end"])
         app = {P(x) for x in R["occ"]}
@@ -242,19 +212,6 @@ for f in sorted(glob.glob(os.path.join(D, "*.json"))):
         name = f"{it['date']} {json.dumps(it['rep'], ensure_ascii=False)}{' 删过一次' if it.get('skip') else ''}"
         if app != mean:
             bad(tz, "C 重复（App 显示）", f"{name}: 多 {sorted(app - mean)[:3]} 少 {sorted(mean - app)[:3]}")
-        try:
-            ics, ev = ics_dates(R["ics"], end)
-        except Exception as e:
-            bad(tz, "D 日历文件", f"{name}: {e}")
-            continue
-        if ics != mean:
-            bad(tz, "C 重复（苹果日历）", f"{name}: 多 {sorted(ics - mean)[:3]} 少 {sorted(mean - ics)[:3]}")
-        if it.get("time"):
-            stt = ev.decoded("DTSTART")
-            if stt.strftime("%H:%M") != it["time"] or (ev.decoded("DTEND") - stt) != dt.timedelta(minutes=it.get("dur") or 30):
-                bad(tz, "D 日历文件", f"{name}: 时间 {stt} / {ev.decoded('DTEND')}")
-        if str(ev.get("SUMMARY")) != it["title"] or (it.get("note") and str(ev.get("DESCRIPTION")) != it["note"]):
-            bad(tz, "D 日历文件", f"{name}: 标题或备注被改动")
         ok("C 重复（每一天）", len(mean))
     # E. 中文识别
     for X in J["parses"]:

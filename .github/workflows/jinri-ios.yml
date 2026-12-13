@@ -1,4 +1,4 @@
-# 今日事 · 在 iPhone 模拟器的 Safari 里打开网页版并截图，检查外观和“加到苹果日历”的几种方式
+# 今日事 · 在 iPhone 模拟器的 Safari 里打开网页版并截图，检查外观
 # 截图存到 jinri-sim 分支（不影响 main）
 name: jinri-ios
 on:
@@ -51,7 +51,6 @@ jobs:
           shot "$B/?demo=1&tab=week" 8 03-week
           shot "$B/?demo=1&tab=month&date=2027-02-10" 8 04-month-cny
           shot "$B/?hint=1" 8 05-first-open
-          for m in static sw data blob; do shot "$B/t/ics.html?m=$m" 12 ics-$m; done
           xcrun simctl ui "$UDID" appearance dark
           shot "$B/?demo=1&tab=month" 8 06-month-dark
           ls -la out

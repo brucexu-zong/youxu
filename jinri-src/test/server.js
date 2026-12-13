@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const SITE = process.env.SITE_DIR ? path.resolve(process.env.SITE_DIR) : path.join(__dirname, '..', 'site');
 const HOL = process.env.HOL_FILE ? path.resolve(process.env.HOL_FILE) : [path.join(__dirname, '..', '..', 'holidays', 'CN.json'), '/home/claude/youxu/holidays/CN.json'].find((f) => fs.existsSync(f));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ics': 'text/calendar' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 module.exports = function start(opts = {}) {
   const log = [];
   const srv = http.createServer((req, res) => {

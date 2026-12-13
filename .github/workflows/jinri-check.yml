@@ -1,5 +1,5 @@
 # 今日事 · 每天自动核对日历是否正确（出错时 GitHub 会发邮件给仓库主人）
-# 核对：月/周格子（2026–2035 每一格）、重复规则 ⇄ 苹果日历（RFC 5545）、中文日期识别、放假调休 ⇄ 国务院通知
+# 核对：月/周格子（2026–2035 每一格）、重复规则算出的日子、中文日期识别、放假调休 ⇄ 国务院通知
 name: jinri-check
 on:
   schedule:
@@ -29,7 +29,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm install --no-save --prefix jinri-src playwright@1
-      - run: pip install python-dateutil icalendar
       - name: 功能检查
         run: node jinri-src/test/func.js
       - name: 日历核对

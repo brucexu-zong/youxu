@@ -1,8 +1,8 @@
-// 把 src/ 合成一个单文件 index.html，并生成离线缓存（sw.js）、主屏幕图标清单和模拟器测试页，输出到 site/
+// 把 src/ 合成一个单文件 index.html，并生成离线缓存（sw.js）和主屏幕图标清单，输出到 site/
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const r = (f) => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
 const out = process.env.OUT ? path.resolve(process.env.OUT) : path.join(__dirname, 'site');   // 放进仓库时：OUT=../jinri node build.js
-fs.mkdirSync(path.join(out, 't'), { recursive: true });
+fs.mkdirSync(out, { recursive: true });
 const body = r('style.css') + r('youxu-core.js') + r('app.js');
 const VER = crypto.createHash('sha256').update(body).digest('hex').slice(0, 8);
 
@@ -58,22 +58,18 @@ fs.writeFileSync(path.join(out, 'index.html'), html);
 // 离线缓存：第一次打开后整个 App 存在手机上；联网时在后台换成新版本，没网照常用
 const SHELL = ['', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 fs.writeFileSync(path.join(out, 'sw.js'), `// 今日事 · 离线缓存 ${VER}
-const CACHE = 'jinri-${VER}', ICS = 'jinri-ics';
+const CACHE = 'jinri-${VER}';
 const SHELL = ${JSON.stringify(SHELL)};
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((p) => new Request(p || './', { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.indexOf('jinri-') === 0 && k !== CACHE && k !== ICS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.indexOf('jinri-') === 0 && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url), scope = new URL(self.registration.scope);
   if (u.origin !== scope.origin || u.pathname.indexOf(scope.pathname) !== 0 || e.request.method !== 'GET') return;
   const rel = u.pathname.slice(scope.pathname.length);
-  if (rel.indexOf('ics/') === 0) {   // 在手机上生成的日历文件，从本机缓存里交给系统
-    e.respondWith(caches.open(ICS).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || new Response('', { status: 404 })));
-    return;
-  }
   if (rel === '' || rel === 'index.html') {
     e.respondWith(caches.open(CACHE).then((c) => c.match('index.html').then((hit) => {
       const net = fetch(new Request('index.html', { cache: 'no-cache' })).then((r) => { if (r && r.ok) c.put('index.html', r.clone()); return r; }).catch(() => null);
@@ -91,27 +87,4 @@ fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify({
   icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
 }, null, 1));
 
-// 模拟器测试页：自动用不同方式把一个示例 .ics 交给 Safari，看会不会弹出“添加到日历”
-fs.writeFileSync(path.join(out, 't', 'ics.html'), `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ics test</title><body style="font:20px -apple-system;padding:30px"><p id="s">准备中…</p><script>
-const m = new URLSearchParams(location.search).get('m') || 'data', s = document.getElementById('s');
-const d = new Date(Date.now() + 864e5), p = (n) => String(n).padStart(2, '0'), day = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
-const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//jinri//test//ZH','BEGIN:VEVENT','UID:t-' + Date.now() + '@jinri','DTSTAMP:20261213T000000Z','SUMMARY:测试 看牙医','DTSTART:' + day + 'T150000','DTEND:' + day + 'T160000','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:看牙医','TRIGGER:-PT10M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\\r\\n') + '\\r\\n';
-async function go() {
-  s.textContent = '方式：' + m;
-  if (m === 'data') { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics); return; }
-  if (m === 'blob') { location.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); return; }
-  if (m === 'static') { location.href = 'sample.ics'; return; }
-  if (m === 'sw') {
-    const reg = await navigator.serviceWorker.register('../sw.js');
-    if (!navigator.serviceWorker.controller) { await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })); }
-    const c = await caches.open('jinri-ics'); const url = '../ics/test.ics';
-    await c.put(new Request(url), new Response(ics, { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } }));
-    location.href = url;
-  }
-}
-setTimeout(() => go().catch((e) => { s.textContent = '出错：' + e; }), 1200);
-</script>`);
-const d = new Date(Date.now() + 864e5), p2 = (n) => String(n).padStart(2, '0'), day = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate());
-fs.writeFileSync(path.join(out, 't', 'sample.ics'), ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//jinri//test//ZH', 'BEGIN:VEVENT', 'UID:static@jinri', 'DTSTAMP:20261213T000000Z', 'SUMMARY:测试 看牙医', 'DTSTART:' + day + 'T150000', 'DTEND:' + day + 'T160000', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n');
 console.log('built', (html.length / 1024).toFixed(1) + ' KB', 'ver', VER);

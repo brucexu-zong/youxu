@@ -1,5 +1,5 @@
-// 日历正确性检查 · 第一步：从真实页面里取出 App 显示的日期格子、重复规则算出的日子、生成的苹果日历文件、中文识别结果
-// 第二步由 calcheck.py 用 Python 标准日期库和 RFC 5545 规则独立核对。
+// 日历正确性检查 · 第一步：从真实页面里取出 App 显示的日期格子、重复规则算出的日子、中文识别结果、放假调休标记
+// 第二步由 calcheck.py 用 Python 标准日期库独立核对。
 const { chromium } = (() => { try { return require('playwright'); } catch (e) { return require('/opt/npm-tools/node_modules/playwright'); } })();
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const fs = require('fs'), path = require('path');
@@ -41,7 +41,7 @@ const Y0 = 2026, Y1 = 2035;
       }
       return out;
     }, [Y0, Y1]);
-    // 3. 重复的事：App 算出的每一次 + 生成的苹果日历文件
+    // 3. 重复的事：App 算出的每一次
     const reps = await p.evaluate(() => {
       const J = window.__jinri, pad = (n) => String(n).padStart(2, '0');
       const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -56,10 +56,8 @@ const Y0 = 2026, Y1 = 2035;
         const occ = []; const end = add(st, 3 * 366);
         for (let d = add(st, -10); d <= end; d = add(d, 1)) if (J.occurs(it, d)) occ.push(d);
         if (i % 4 === 0 && occ.length > 3) { it.skip[occ[1]] = 1; occ.splice(1, 1); }   // 删除过其中一次
-        out.push({ item: it, occ, end, ics: J.makeICS([it]) });
+        out.push({ item: it, occ, end });
       }));
-      const one = { id: 'o1', title: '跨午夜', date: '2026-12-31', time: '23:30', dur: 90, rep: null, note: '', skip: {}, doneOn: {} };
-      out.push({ item: one, occ: ['2026-12-31'], end: '2027-01-02', ics: J.makeICS([one]) });
       return out;
     });
     // 4. 中文识别：同一句话在一周里每一天、几个月底年底的日子说出来

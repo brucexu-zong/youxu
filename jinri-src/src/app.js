@@ -313,7 +313,7 @@
     }
     return h + '</div></div>';
   }
-  /* 我的：这周 / 这个月做了多少，苹果日历、备份、放到主屏幕 */
+  /* 我的：这周 / 这个月做了多少，日历校准、备份、放到主屏幕 */
   function vMe() {
     const t = today(), m = monday(t);
     const count = (from, to) => { let a = 0, b = 0; for (let d = from; d <= to; d = addDays(d, 1)) dayItems(d).filter((x) => !x.carry && (x.it.date || d === t)).forEach((x) => { a++; if (xDone(x)) b++; }); return [b, a]; };
@@ -326,8 +326,6 @@
       '<button class="fr btn" data-a="calib"><span>现在校准</span><span class="chev">›</span></button></div>';
     h += '<p class="note">有网时自动读取国务院办公厅公布的放假安排，标在日历上（休、班）；只读取，不上传任何内容。' + (cs.when ? '上次校准：' + cs.when + '。' : '') + (cs.missing ? cs.missing + '。' : '') +
       (cs.clock && cs.clock !== '准确' ? '请到「设置 → 通用 → 日期与时间」打开「自动设置」。' : '') + '</p>';
-    h += '<div class="set-h">苹果日历</div><div class="form"><button class="fr btn" data-a="ics-all"><span>把还没做的事都加到苹果日历</span><span class="chev">›</span></button></div>';
-    h += '<p class="note">会打开苹果日历的“添加”页面，点「全部添加」即可，到点由苹果日历提醒。</p>';
     h += '<div class="set-h">备份</div><div class="form"><button class="fr btn" data-a="backup"><span>导出备份文件</span><span class="chev">›</span></button>' +
       '<label class="fr btn" style="cursor:pointer"><span>从备份文件恢复</span><span class="chev">›</span><input type="file" accept=".json,application/json,text/plain" data-c="restore" class="sr"></label></div>';
     h += '<p class="note">所有记录只保存在这台手机上，不上传，不联网也能用。删除主屏幕图标会同时删掉记录，换手机前先导出备份。现在共有 ' + live().length + ' 件事。</p>';
@@ -448,87 +446,9 @@
       '<label class="fr"><span>重要<small class="hint">在日历上标红</small></span><span class="switch"><input type="checkbox" data-f="star"' + (it.star ? ' checked' : '') + '><i></i></span></label>' +
       '</div>';
     h += '<textarea class="field" style="margin-top:12px" data-f="note" placeholder="备注（地址、要带的东西……）" rows="2">' + esc(it.note || '') + '</textarea>';
-    h += '<button class="big ghost" data-a="ics-one"' + (it.date ? '' : ' disabled') + '>加到苹果日历</button>';
     if (it.rep && d) h += '<button class="big danger" data-a="del-one">' + (ui.confirm === 'one' ? '再点一次，只删除 ' + md(d) + ' 这一次' : '只删除这一次') + '</button>';
     h += '<button class="big danger" data-a="del">' + (ui.confirm === 'all' ? '再点一次确认删除' + (it.rep ? '（以后都不再出现）' : '') : it.rep ? '删除这件重复的事' : '删除') + '</button>';
-    h += '<p class="note">' + (it.date ? '加到苹果日历后，到点由苹果日历提醒' + (it.time ? '（提前 10 分钟）' : '') + '。之后在这里的改动不会同步过去。' : '先设一个日期，才能加到苹果日历。') + '</p>';
     return h;
-  }
-
-  /* ---------- 苹果日历：在手机上生成 .ics，交给系统的“添加到日历” ---------- */
-  const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-  /* 重复规则写成苹果日历能读的 RRULE，含义和 App 完全一致（已用 RFC 5545 解析器逐日核对）：
-     “每月 29/30/31 号”遇到没有这一天的月份，App 按那个月最后一天算，这里用 BYSETPOS=-1 表达同样的意思 */
-  function monthDay(day) {
-    if (day === -1 || day >= 31) return 'BYMONTHDAY=-1';
-    if (day >= 29) { const a = []; for (let k = 28; k <= day; k++) a.push(k); return 'BYMONTHDAY=' + a.join(',') + ';BYSETPOS=-1'; }
-    return 'BYMONTHDAY=' + day;
-  }
-  function rrule(it) {
-    const r = it.rep, d0 = parse(it.date), days = (r.days && r.days.length ? r.days : [wd(it.date)]).map((i) => BYDAY[i]).join(',');
-    switch (r.k) {
-      case 'day': return 'FREQ=DAILY';
-      case 'weekday': return 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR';
-      case 'week': return 'FREQ=WEEKLY;BYDAY=' + days;
-      case 'nweek': return 'FREQ=WEEKLY;INTERVAL=' + (r.n || 2) + ';BYDAY=' + days + ';WKST=MO';
-      case 'nday': return 'FREQ=DAILY;INTERVAL=' + (r.n || 2);
-      case 'month': return 'FREQ=MONTHLY;' + monthDay(r.day || d0.getDate());
-      case 'nmonth': return 'FREQ=MONTHLY;INTERVAL=' + (r.n || 3) + ';' + monthDay(d0.getDate());
-      case 'year': return d0.getMonth() === 1 && d0.getDate() === 29 ? 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1' : 'FREQ=YEARLY';
-    }
-    return 'FREQ=DAILY';
-  }
-  /* 苹果日历把开始那天本身算作第一次，所以开始日期要落在真正的第一次上（比如周日记下的“每周六”从下一个周六开始） */
-  function firstOcc(it) {
-    if (!it.rep) return it.date;
-    const probe = Object.assign({}, it, { skip: {}, until: null });
-    for (let i = 0, d = it.date; i < 1500; i++, d = addDays(d, 1)) if (occurs(probe, d)) return d;
-    return it.date;
-  }
-  const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-  const enc = new TextEncoder();
-  function fold(line) { const out = []; let cur = ''; for (const ch of line) { if (enc.encode(cur + ch).length > 73) { out.push(cur); cur = ' ' + ch; } else cur += ch; } out.push(cur); return out.join('\r\n'); }
-  function makeICS(items) {
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//jinri//今日事//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-    items.forEach((it0) => {
-      const it = Object.assign({}, it0, { date: firstOcc(it0) }), d = it.date.replace(/-/g, '');
-      L.push('BEGIN:VEVENT', 'UID:' + it.id + '@jinri', 'DTSTAMP:' + stamp, 'SUMMARY:' + icsEsc(it.title));
-      if (it.time) {
-        const s = toMin(it.time), e = s + (it.dur || 30), dEnd = e >= 1440 ? addDays(it.date, 1).replace(/-/g, '') : d;
-        L.push('DTSTART:' + d + 'T' + hm(s).replace(':', '') + '00', 'DTEND:' + dEnd + 'T' + hm(e % 1440).replace(':', '') + '00');
-      } else L.push('DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + addDays(it.date, 1).replace(/-/g, ''));
-      if (it.rep) {
-        L.push('RRULE:' + rrule(it));
-        const ex = Object.keys(it.skip || {}).filter((k) => it.skip[k]).sort();
-        if (ex.length) L.push(it.time ? 'EXDATE:' + ex.map((x) => x.replace(/-/g, '') + 'T' + it.time.replace(':', '') + '00').join(',') : 'EXDATE;VALUE=DATE:' + ex.map((x) => x.replace(/-/g, '')).join(','));
-      }
-      if (it.note) L.push('DESCRIPTION:' + icsEsc(it.note));
-      if (it.time) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(it.title), 'TRIGGER:-PT10M', 'END:VALARM');
-      L.push('END:VEVENT');
-    });
-    L.push('END:VCALENDAR');
-    return L.map(fold).join('\r\n') + '\r\n';
-  }
-  /* 交给系统：日历文件只在手机里生成和流转 */
-  async function openICS(ics, name) {
-    const how = Q.get('ics') || window.__ICS_MODE || 'data';
-    const viaData = () => { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics); };
-    const viaShare = async () => {
-      const f = new File([ics], name + '.ics', { type: 'text/calendar' });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name + '.ics'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    };
-    try {
-      if (how === 'share') return await viaShare();
-      if (how === 'sw' && window.caches && navigator.serviceWorker && navigator.serviceWorker.controller) {
-        const url = 'ics/' + Date.now().toString(36) + '.ics', c = await caches.open('jinri-ics');
-        (await c.keys()).forEach((k) => c.delete(k));
-        await c.put(new Request(url), new Response(ics, { headers: { 'Content-Type': 'text/calendar; charset=utf-8' } }));
-        location.href = url; return;
-      }
-      return viaData();
-    } catch (e) { try { await viaShare(); } catch (e2) { toast('没能打开苹果日历'); } }
   }
 
   /* ---------- 备份（文件留在手机上，由你决定存到哪） ---------- */
@@ -554,6 +474,7 @@
   }
 
   /* ---------- 从 Safari 搬到主屏幕：把记录放进网址 # 后面（不会发到任何服务器），主屏幕 App 第一次打开时读回 ---------- */
+  const enc = new TextEncoder();
   const b64u = (bytes) => { let s = ''; bytes.forEach((b) => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = (t) => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
   async function pack(obj) {
@@ -643,12 +564,6 @@
       const it = byId(ui.sheet.id); if (!it || !it.rep) return; const i = +d.v, a = (it.rep.days && it.rep.days.length ? it.rep.days : [wd(it.date)]).slice(), k = a.indexOf(i);
       if (k >= 0) { if (a.length > 1) a.splice(k, 1); } else a.push(i);
       it.rep.days = a.sort(); touch(it); save(); renderSheet(); render();
-    },
-    'ics-one'() { const it = byId(ui.sheet.id); if (it && it.date) openICS(makeICS([it]), it.title.slice(0, 20)); },
-    'ics-all'() {
-      const t = today(), xs = live().filter((it) => it.date && (it.rep ? !(it.until && it.until < t) : (!it.done && it.date >= t)));
-      if (!xs.length) { toast('没有需要加的事（只加今天及以后、还没做的）'); return; }
-      openICS(makeICS(xs), '今日事');
     },
     del() {
       if (ui.confirm !== 'all') { ui.confirm = 'all'; renderSheet(); return; }
@@ -775,5 +690,5 @@
   if (Q.get('open') === 'add') A.plus();
   else if (/^item:/.test(Q.get('open') || '')) { const it = S.items[+Q.get('open').slice(5)]; if (it) openSheet('item', { id: it.id, d: Q.get('date') || today() }); }
   if (Q.get('type')) { A.plus(); ui.draft.text = Q.get('type'); refreshDraft(); }
-  window.__jinri = { S: () => S, ui: ui, makeICS: makeICS, occurs: occurs, render: render, H: () => H, calibrate: calibrate };
+  window.__jinri = { S: () => S, ui: ui, occurs: occurs, render: render, H: () => H, calibrate: calibrate };
 })();

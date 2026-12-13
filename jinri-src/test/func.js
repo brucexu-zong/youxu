@@ -1,4 +1,4 @@
-// 功能测试：记事、勾掉、撤销、重要、改重复、删除一次、底部按钮切换页面、左右滑、周/月格子、备份、日历文件内容、不联网
+// 功能测试：记事、勾掉、撤销、重要、改重复、删除一次、底部按钮切换页面、左右滑、周/月格子、备份、联网校准、不上传
 const { chromium } = (() => { try { return require('playwright'); } catch (e) { return require('/opt/npm-tools/node_modules/playwright'); } })();
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const path = require('path');
@@ -97,12 +97,6 @@ const start = require('./server');
   // 重要开关
   await p.check('[data-f="star"]'); s = await S(); check('important switch in sheet', s.items[3].star === true);
 
-  // 日历文件内容
-  const ics = await p.evaluate(() => window.__jinri.makeICS(window.__jinri.S().items.filter((x) => x.date)));
-  check('ics has events', (ics.match(/BEGIN:VEVENT/g) || []).length === 4);
-  check('ics weekly rule + skipped date', /RRULE:FREQ=WEEKLY;BYDAY=SA/.test(ics) && /EXDATE;VALUE=DATE:\d{8}/.test(ics));
-  check('ics timed + alarm', /DTSTART:\d{8}T150000/.test(ics) && /TRIGGER:-PT10M/.test(ics));
-  check('ics lines folded', ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
   await p.tap('[data-a="close"]'); await p.waitForTimeout(350);
 
   // 我的：统计、备份
